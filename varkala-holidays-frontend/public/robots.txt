@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://varkalaholidays.in/sitemap.xml

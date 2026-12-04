@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Mail, Trash2, Calendar, Users, Phone, ArrowUpRight, MessageSquare, Clock, Globe, X, User } from "lucide-react";
+import React, { useState, useMemo } from "react";
+import { Mail, Trash2, ArrowUpRight, MessageSquare, X, User, Car, Compass } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 
 interface EnquiryData {
@@ -30,9 +30,57 @@ interface EnquiriesTabProps {
   onRefresh: () => void;
 }
 
+type EnquiryFilter = "all" | "ride" | "varkalaHolidays" | "staysGeneral";
+
+function isRideEnquiry(enq: EnquiryData): boolean {
+  const msg = (enq.message || "").toLowerCase();
+  const src = (enq.howFound || "").toLowerCase();
+  const interests = (enq.interestedIn || []).map((i) => i.toLowerCase());
+  return (
+    src.includes("book-a-ride") ||
+    msg.includes("[book a ride") ||
+    interests.some((i) => i.includes("airport transfer") || i.includes("ride"))
+  );
+}
+
+function isVarkalaHolidaysEnquiry(enq: EnquiryData): boolean {
+  const msg = (enq.message || "").toLowerCase();
+  const src = (enq.howFound || "").toLowerCase();
+  return src.includes("varkalaholidays") || msg.includes("varkala holidays") || msg.includes("[custom trip");
+}
+
 export default function EnquiriesTab({ enquiries, token, onRefresh }: EnquiriesTabProps) {
   const [selectedEnquiry, setSelectedEnquiry] = useState<EnquiryData | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [activeFilter, setActiveFilter] = useState<EnquiryFilter>("all");
+
+  const counts = useMemo(() => {
+    let ride = 0;
+    let varkalaHolidays = 0;
+    let staysGeneral = 0;
+    for (const enq of enquiries) {
+      if (isRideEnquiry(enq)) ride++;
+      else if (isVarkalaHolidaysEnquiry(enq)) varkalaHolidays++;
+      else staysGeneral++;
+    }
+    return {
+      all: enquiries.length,
+      ride,
+      varkalaHolidays,
+      staysGeneral,
+    };
+  }, [enquiries]);
+
+  const filteredEnquiries = useMemo(() => {
+    if (activeFilter === "ride") return enquiries.filter(isRideEnquiry);
+    if (activeFilter === "varkalaHolidays") {
+      return enquiries.filter((e) => !isRideEnquiry(e) && isVarkalaHolidaysEnquiry(e));
+    }
+    if (activeFilter === "staysGeneral") {
+      return enquiries.filter((e) => !isRideEnquiry(e) && !isVarkalaHolidaysEnquiry(e));
+    }
+    return enquiries;
+  }, [enquiries, activeFilter]);
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Are you sure you want to delete this enquiry?")) return;
@@ -78,35 +126,68 @@ export default function EnquiriesTab({ enquiries, token, onRefresh }: EnquiriesT
 
   return (
     <div className="space-y-6 text-[#121212] select-text">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="text-left">
-          <h3 className="font-serif text-lg font-semibold text-gray-800">Enquiries & Contact Messages</h3>
+          <h3 className="font-serif text-lg font-semibold text-gray-800">Enquiries, Ride Requests &amp; Messages</h3>
           <p className="text-xs text-gray-500 mt-1">
-            Review stay bookings, yoga program requests, and general messages submitted by visitors.
+            Review Book a Ride requests, Varkala Holidays trip enquiries, stay bookings, and messages.
           </p>
         </div>
         <button
           onClick={onRefresh}
-          className="flex items-center gap-1 bg-[#121212] hover:bg-brand-gold text-white hover:text-black font-bold uppercase tracking-wider text-[9px] px-3.5 py-2.5 rounded-sm transition-all duration-300 cursor-pointer"
+          className="flex items-center gap-1 bg-[#121212] hover:bg-brand-gold text-white hover:text-black font-bold uppercase tracking-wider text-[9px] px-3.5 py-2.5 rounded-sm transition-all duration-300 cursor-pointer self-start sm:self-auto"
         >
           Refresh List
         </button>
+      </div>
+
+      {/* Category Filter Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: "all", label: "All Messages", count: counts.all },
+            { id: "ride", label: "Book a Ride Enquiries", count: counts.ride, icon: "car" },
+            { id: "varkalaHolidays", label: "Varkala Holidays Trips", count: counts.varkalaHolidays, icon: "compass" },
+            { id: "staysGeneral", label: "Stays & General", count: counts.staysGeneral },
+          ] as const
+        ).map((tab) => {
+          const active = activeFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveFilter(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                active
+                  ? "bg-[#121212] text-white border-[#121212]"
+                  : "bg-white text-gray-600 border-gray-200 hover:border-brand-gold"
+              }`}
+            >
+              {"icon" in tab && tab.icon === "car" && <Car className="w-3.5 h-3.5 text-brand-gold" />}
+              {"icon" in tab && tab.icon === "compass" && <Compass className="w-3.5 h-3.5 text-brand-gold" />}
+              <span>{tab.label}</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"}`}>
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
         {/* Messages List Column */}
         <div className="lg:col-span-7 bg-white border border-gray-200 rounded-md p-4 sm:p-6 shadow-sm">
-          <h4 className="font-serif font-bold text-sm text-gray-800 mb-4 text-left uppercase tracking-wider">Inbox ({enquiries.length})</h4>
+          <h4 className="font-serif font-bold text-sm text-gray-800 mb-4 text-left uppercase tracking-wider">Inbox ({filteredEnquiries.length})</h4>
           
-          {enquiries.length === 0 ? (
+          {filteredEnquiries.length === 0 ? (
             <div className="py-20 text-center border border-dashed border-gray-200 rounded bg-gray-50">
               <Mail className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-400 font-light text-xs">No enquiries received yet.</p>
+              <p className="text-gray-400 font-light text-xs">No enquiries in this category yet.</p>
             </div>
           ) : (
             <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-              {enquiries.map((enq) => (
+              {filteredEnquiries.map((enq) => (
                 <div
                   key={enq._id}
                   onClick={() => setSelectedEnquiry(enq)}
@@ -145,6 +226,16 @@ export default function EnquiriesTab({ enquiries, token, onRefresh }: EnquiriesT
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-gray-100 text-[9px] font-bold text-gray-500 uppercase tracking-wider">
+                    {isRideEnquiry(enq) && (
+                      <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-sm">
+                        🚗 Book a Ride
+                      </span>
+                    )}
+                    {!isRideEnquiry(enq) && isVarkalaHolidaysEnquiry(enq) && (
+                      <span className="bg-orange-50 text-orange-700 px-2 py-0.5 rounded-sm">
+                        🌴 Varkala Holidays
+                      </span>
+                    )}
                     {enq.preferredAccommodation && (
                       <span className="bg-amber-50 text-brand-gold px-2 py-0.5 rounded-sm">
                         🏡 {enq.preferredAccommodation}
@@ -235,9 +326,15 @@ export default function EnquiriesTab({ enquiries, token, onRefresh }: EnquiriesT
                   </div>
                 </div>
 
-                <div className="border-t border-gray-100 pt-4">
-                  <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block mb-0.5 select-none">Preferred Accommodation</span>
-                  <p className="font-medium text-brand-gold font-serif">{selectedEnquiry.preferredAccommodation || "No preference"}</p>
+                <div className="border-t border-gray-100 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block mb-0.5 select-none">Preferred Accommodation</span>
+                    <p className="font-medium text-brand-gold font-serif">{selectedEnquiry.preferredAccommodation || "No preference"}</p>
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block mb-0.5 select-none">Source / Channel</span>
+                    <p className="font-medium text-gray-900">{selectedEnquiry.howFound || "villalemon.in"}</p>
+                  </div>
                 </div>
 
                 {selectedEnquiry.interestedIn && selectedEnquiry.interestedIn.length > 0 && (
