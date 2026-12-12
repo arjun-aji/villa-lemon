@@ -61,7 +61,7 @@ export default function WhatsAppButton() {
   return (
     <aside
       aria-label={t("ariaLabel")}
-      className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 flex items-center select-none"
+      className="fixed bottom-[72px] right-5 sm:bottom-[76px] sm:right-6 z-50 flex items-center select-none"
     >
       <a
         href={whatsappUrl}
