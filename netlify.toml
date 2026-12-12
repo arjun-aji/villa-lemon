@@ -1,0 +1,23 @@
+[[redirects]]
+  from = "https://varkalayogaretreat.com/*"
+  to = "https://villalemon.in/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.varkalayogaretreat.com/*"
+  to = "https://villalemon.in/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://villalemonvarkala.com/*"
+  to = "https://villalemon.in/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.villalemonvarkala.com/*"
+  to = "https://villalemon.in/:splat"
+  status = 301
+  force = true
